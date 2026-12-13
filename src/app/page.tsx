@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import { getSession } from "@/lib/session";
 import { Dashboard } from "@/components/dashboard";
 import { LoginScreen } from "@/components/login-screen";
@@ -18,6 +19,7 @@ export default function Home() {
 }
 
 async function AuthenticatedHome() {
+  await io();
   const session = await getSession();
 
   if (!session.isLoggedIn) {
