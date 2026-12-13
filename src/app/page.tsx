@@ -29,7 +29,11 @@ async function AuthenticatedHome() {
   return (
     <Dashboard
       username={session.username ?? "admin"}
-      gmailEmail={session.gmailEmail ?? null}
+      gmailEmail={
+        session.gmailAccessToken ? session.gmailEmail ?? null : null
+      }
+      gmailTokenExpiresAt={session.gmailTokenExpiresAt ?? null}
+      googleClientId={process.env.GOOGLE_CLIENT_ID ?? ""}
     />
   );
 }

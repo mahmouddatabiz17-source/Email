@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Script from "next/script";
 import {
   Activity,
   ArrowRight,
@@ -28,7 +29,45 @@ import type { MailAnalysis } from "@/lib/mail-analysis";
 type DashboardProps = {
   username: string;
   gmailEmail: string | null;
+  gmailTokenExpiresAt: number | null;
+  googleClientId: string;
 };
+
+type GoogleTokenResponse = {
+  access_token?: string;
+  expires_in?: number;
+  error?: string;
+  scope?: string;
+};
+
+type GoogleTokenClient = {
+  requestAccessToken: () => void;
+};
+
+type GoogleOAuthApi = {
+  initTokenClient: (options: {
+    client_id: string;
+    scope: string;
+    callback: (response: GoogleTokenResponse) => void;
+    error_callback: (error: { message?: string }) => void;
+  }) => GoogleTokenClient;
+  hasGrantedAllScopes: (
+    response: GoogleTokenResponse,
+    ...scopes: string[]
+  ) => boolean;
+};
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        oauth2: GoogleOAuthApi;
+      };
+    };
+  }
+}
+
+const gmailReadonlyScope = "https://www.googleapis.com/auth/gmail.readonly";
 
 const navItems = [
   { label: "Vue d’ensemble", icon: LayoutDashboard, href: "#overview", active: true },
@@ -47,11 +86,18 @@ function shortDate(value: string) {
   }).format(new Date(value));
 }
 
-export function Dashboard({ username, gmailEmail }: DashboardProps) {
+export function Dashboard({
+  username,
+  gmailEmail,
+  gmailTokenExpiresAt,
+  googleClientId,
+}: DashboardProps) {
   const router = useRouter();
   const [analysis, setAnalysis] = useState<MailAnalysis | null>(null);
   const [consent, setConsent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleScriptReady, setGoogleScriptReady] = useState(false);
+  const [connectedEmail, setConnectedEmail] = useState(gmailEmail);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [activeNav, setActiveNav] = useState("Vue d’ensemble");
@@ -80,6 +126,17 @@ export function Dashboard({ username, gmailEmail }: DashboardProps) {
 
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (!gmailTokenExpiresAt) return;
+
+    const timer = window.setTimeout(
+      () => setConnectedEmail(null),
+      Math.max(0, gmailTokenExpiresAt - Date.now()),
+    );
+
+    return () => window.clearTimeout(timer);
+  }, [gmailTokenExpiresAt]);
 
   const sentimentTotal = analysis
     ? analysis.sentiment.positive + analysis.sentiment.neutral + analysis.sentiment.negative
@@ -111,6 +168,8 @@ export function Dashboard({ username, gmailEmail }: DashboardProps) {
 
       if (!response.ok) {
         setError(result.error ?? "L’analyse a échoué.");
+        if (result.reconnectGmail) setConnectedEmail(null);
+        if (response.status === 401 && !result.reconnectGmail) router.refresh();
         return;
       }
 
@@ -121,6 +180,78 @@ export function Dashboard({ username, gmailEmail }: DashboardProps) {
       setError("Impossible de joindre le serveur. Vérifiez votre connexion.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function saveGoogleToken(token: GoogleTokenResponse) {
+    if (token.error || !token.access_token || !token.expires_in) {
+      setError("Google n’a pas autorisé l’accès à Gmail. Réessayez.");
+      return;
+    }
+
+    if (
+      !window.google?.accounts.oauth2.hasGrantedAllScopes(
+        token,
+        gmailReadonlyScope,
+      )
+    ) {
+      setError("L’accès Gmail en lecture seule est requis pour continuer.");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/gmail/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accessToken: token.access_token,
+          expiresIn: token.expires_in,
+        }),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        setError(result.error ?? "La connexion Gmail a échoué.");
+        return;
+      }
+
+      setConnectedEmail(result.email);
+      setNotice("Votre compte Gmail est connecté en lecture seule.");
+      router.refresh();
+    } catch {
+      setError("Impossible de vérifier l’accès Gmail auprès du serveur.");
+    }
+  }
+
+  function connectGmail() {
+    setError("");
+    setNotice("");
+
+    if (!googleClientId) {
+      setError("Configurez GOOGLE_CLIENT_ID pour activer la connexion Google.");
+      return;
+    }
+
+    if (!window.google?.accounts.oauth2) {
+      setError("Le service de connexion Google n’est pas encore chargé.");
+      return;
+    }
+
+    try {
+      const tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: googleClientId,
+        scope: gmailReadonlyScope,
+        callback: (token) => {
+          void saveGoogleToken(token);
+        },
+        error_callback: () => {
+          setError("La fenêtre de connexion Google n’a pas pu être ouverte.");
+        },
+      });
+
+      tokenClient.requestAccessToken();
+    } catch {
+      setError("La fenêtre de connexion Google n’a pas pu être ouverte.");
     }
   }
 
@@ -138,12 +269,18 @@ export function Dashboard({ username, gmailEmail }: DashboardProps) {
   }
 
   async function disconnectGmail() {
-    const response = await fetch("/api/gmail/disconnect", { method: "POST" });
-    if (!response.ok) {
-      setError("La déconnexion Gmail a échoué. Réessayez.");
-      return;
+    try {
+      const response = await fetch("/api/gmail/disconnect", { method: "POST" });
+      if (!response.ok) {
+        const result = await response.json();
+        setError(result.error ?? "La déconnexion Gmail a échoué. Réessayez.");
+        return;
+      }
+      setConnectedEmail(null);
+      router.refresh();
+    } catch {
+      setError("Impossible de joindre le serveur pour déconnecter Gmail.");
     }
-    router.refresh();
   }
 
   const totalEmails = analysis?.totalEmails ?? null;
@@ -154,6 +291,13 @@ export function Dashboard({ username, gmailEmail }: DashboardProps) {
   const maxCategory = Math.max(1, ...categories.map((category) => category.count));
 
   return (
+    <>
+    <Script
+      src="https://accounts.google.com/gsi/client"
+      strategy="afterInteractive"
+      onReady={() => setGoogleScriptReady(true)}
+      onError={() => setError("Le service de connexion Google est indisponible.")}
+    />
     <div className="min-h-screen bg-[#f5f6f2]">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[238px] flex-col bg-[#162b20] px-5 py-6 text-white lg:flex">
         <a href="#overview" className="flex items-center gap-3 px-2">
@@ -271,14 +415,14 @@ export function Dashboard({ username, gmailEmail }: DashboardProps) {
             </div>
             <div className="flex items-center gap-2 self-start md:self-auto">
               <span className={`flex h-8 items-center gap-2 rounded-full border px-3 text-[10px] font-medium ${
-                gmailEmail
+                connectedEmail
                   ? "border-[#dce9ce] bg-[#f2f8e9] text-[#5b773c]"
                   : "border-[#e8ebe5] bg-white text-[#8b938b]"
               }`}>
-                <span className={`h-1.5 w-1.5 rounded-full ${gmailEmail ? "bg-[#8fbd50]" : "bg-[#b3bbb2]"}`} />
-                {gmailEmail ? "Gmail connecté" : "Gmail non connecté"}
+                <span className={`h-1.5 w-1.5 rounded-full ${connectedEmail ? "bg-[#8fbd50]" : "bg-[#b3bbb2]"}`} />
+                {connectedEmail ? "Gmail connecté" : "Gmail non connecté"}
               </span>
-              {gmailEmail && (
+              {connectedEmail && (
                 <button
                   aria-label="Déconnecter Gmail"
                   title="Déconnecter Gmail"
@@ -305,21 +449,21 @@ export function Dashboard({ username, gmailEmail }: DashboardProps) {
                 <h2 className="text-[23px] font-medium leading-tight tracking-[-0.04em] sm:text-[27px]">
                   {analysis
                     ? "Votre boîte a été décryptée."
-                    : gmailEmail
+                    : connectedEmail
                       ? "Prêt à faire le tri ?"
                       : "L’essentiel est déjà dans vos e-mails."}
                 </h2>
                 <p className="mt-2 max-w-[480px] text-[11px] leading-5 text-white/60">
                   {analysis
                     ? `Analyse de ${analysis.totalEmails} e-mails terminée. Relancez-la quand vous voulez pour actualiser vos indicateurs.`
-                    : gmailEmail
+                    : connectedEmail
                       ? "L’IA repère les urgences, les réponses attendues et les thèmes qui occupent votre boîte."
                       : "Connectez Gmail en lecture seule, puis laissez l’IA révéler les urgences, les réponses attendues et les tendances."}
                 </p>
               </div>
 
               <div className="relative w-full max-w-[390px] lg:shrink-0">
-                {gmailEmail ? (
+                {connectedEmail ? (
                   <>
                     <label className="mb-3 flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[0.07] p-3.5">
                       <input
@@ -329,7 +473,7 @@ export function Dashboard({ username, gmailEmail }: DashboardProps) {
                         type="checkbox"
                       />
                       <span className="text-[10px] leading-[1.65] text-white/75">
-                        J’autorise l’envoi à Groq du texte des{" "}
+                        J’autorise l’envoi à Grok (xAI) du texte des{" "}
                         <strong className="font-semibold text-white">40 derniers e-mails</strong>{" "}
                         de ma boîte de réception (30 jours max) pour cette analyse. Mailmind ne
                         conserve pas le contenu des messages.
@@ -355,14 +499,20 @@ export function Dashboard({ username, gmailEmail }: DashboardProps) {
                     </Button>
                   </>
                 ) : (
-                  <a
-                    className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#dfff83] px-5 text-[11px] font-semibold text-[#193b2b] transition hover:bg-[#d2f66d]"
-                    href="/api/gmail/connect"
+                  <button
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#dfff83] px-5 text-[11px] font-semibold text-[#193b2b] transition hover:bg-[#d2f66d] disabled:cursor-not-allowed disabled:opacity-70"
+                    disabled={!googleScriptReady || !googleClientId}
+                    onClick={connectGmail}
+                    type="button"
                   >
                     <Mail size={15} />
-                    Connecter mon compte Gmail
+                    {!googleClientId
+                      ? "Connexion Google à configurer"
+                      : googleScriptReady
+                        ? "Connecter mon compte Gmail"
+                        : "Chargement de Google…"}
                     <ArrowRight className="ml-auto" size={15} />
-                  </a>
+                  </button>
                 )}
                 <p className="mt-2.5 flex items-center justify-center gap-1.5 text-[9px] text-white/45">
                   <ShieldCheck size={11} />
@@ -643,14 +793,15 @@ export function Dashboard({ username, gmailEmail }: DashboardProps) {
           <footer className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-[#e6eae3] pt-5 text-[9px] text-[#9aa39b] sm:flex-row">
             <p>Mailmind · Les indicateurs ne remplacent pas votre jugement.</p>
             <div className="flex items-center gap-4">
-              {gmailEmail && <span className="max-w-[200px] truncate">{gmailEmail}</span>}
+              {connectedEmail && <span className="max-w-[200px] truncate">{connectedEmail}</span>}
               <span className="flex items-center gap-1.5"><ShieldCheck size={11} /> Gmail en lecture seule</span>
-              <span className="flex items-center gap-1.5"><Zap size={11} /> Groq AI</span>
+              <span className="flex items-center gap-1.5"><Zap size={11} /> Grok AI</span>
             </div>
           </footer>
         </main>
       </div>
     </div>
+    </>
   );
 }
 

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { analyzeMails, type MailForAnalysis } from "@/lib/mail-analysis";
 import { AppError } from "@/lib/app-error";
 import { getAuthenticatedGmail } from "@/lib/google";
-import { getSession } from "@/lib/session";
+import { getSession, type SessionData } from "@/lib/session";
 
 export const maxDuration = 60;
 
@@ -35,8 +35,7 @@ function collectPlainText(part: gmail_v1.Schema$MessagePart): string[] {
   return text;
 }
 
-async function getRecentMails(): Promise<MailForAnalysis[]> {
-  const session = await getSession();
+async function getRecentMails(session: SessionData): Promise<MailForAnalysis[]> {
   const gmail = getAuthenticatedGmail(session);
   const list = await gmail.users.messages.list({
     userId: "me",
@@ -110,18 +109,29 @@ export async function POST(request: Request) {
   }
 
   try {
-    const mails = await getRecentMails();
+    const mails = await getRecentMails(session);
     const analysis = await analyzeMails(mails);
     return NextResponse.json(analysis);
   } catch (error) {
     if (error instanceof AppError) {
+      if (error.status === 401) {
+        session.gmailAccessToken = undefined;
+        session.gmailTokenExpiresAt = undefined;
+        session.gmailEmail = undefined;
+        await session.save();
+        return NextResponse.json(
+          { error: error.message, reconnectGmail: true },
+          { status: 401 },
+        );
+      }
+
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
 
     return NextResponse.json(
       {
         error:
-          "L’analyse a échoué. Vérifiez les accès Gmail et les paramètres Groq, puis réessayez.",
+          "L’analyse a échoué. Vérifiez les accès Gmail et les paramètres xAI, puis réessayez.",
       },
       { status: 502 },
     );

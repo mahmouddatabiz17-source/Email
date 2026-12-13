@@ -1,37 +1,68 @@
-import { randomBytes } from "node:crypto";
+import { google } from "googleapis";
 import { NextResponse } from "next/server";
-import { getGoogleOAuthClient, gmailReadonlyScope } from "@/lib/google";
 import { AppError } from "@/lib/app-error";
+import { getGoogleOAuthClient } from "@/lib/google";
 import { getSession } from "@/lib/session";
 
-export async function GET(request: Request) {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export async function POST(request: Request) {
   const session = await getSession();
 
   if (!session.isLoggedIn) {
-    return NextResponse.redirect(new URL("/", request.url));
+    return NextResponse.json({ error: "Session expirée." }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
+  }
+
+  if (
+    !isRecord(body) ||
+    typeof body.accessToken !== "string" ||
+    body.accessToken.length < 20 ||
+    body.accessToken.length > 4096 ||
+    /\s/.test(body.accessToken) ||
+    typeof body.expiresIn !== "number" ||
+    !Number.isFinite(body.expiresIn) ||
+    body.expiresIn < 120 ||
+    body.expiresIn > 7200
+  ) {
+    return NextResponse.json(
+      { error: "Google n’a pas fourni de jeton Gmail valide." },
+      { status: 400 },
+    );
   }
 
   try {
-    const oauth = getGoogleOAuthClient();
-    const state = randomBytes(32).toString("hex");
-    session.oauthState = state;
+    const auth = getGoogleOAuthClient();
+    auth.setCredentials({ access_token: body.accessToken });
+    const gmail = google.gmail({ version: "v1", auth });
+    const profile = await gmail.users.getProfile({ userId: "me" });
+    const email = profile.data.emailAddress;
+
+    if (!email) {
+      throw new AppError("Impossible de lire l’adresse du compte Gmail.", 502);
+    }
+
+    session.gmailAccessToken = body.accessToken;
+    session.gmailTokenExpiresAt = Date.now() + body.expiresIn * 1000 - 30_000;
+    session.gmailEmail = email;
     await session.save();
 
-    const authorizationUrl = oauth.generateAuthUrl({
-      access_type: "offline",
-      prompt: "consent",
-      scope: [gmailReadonlyScope],
-      state,
-    });
-
-    return NextResponse.redirect(authorizationUrl);
+    return NextResponse.json({ email });
   } catch (error) {
+    const status = error instanceof AppError ? error.status : 401;
     const message =
       error instanceof AppError
         ? error.message
-        : "La connexion Google n’a pas pu démarrer.";
-    const destination = new URL("/", request.url);
-    destination.searchParams.set("gmail_error", message);
-    return NextResponse.redirect(destination);
+        : "Google a refusé le jeton. Vérifiez que l’accès Gmail en lecture seule a été accordé.";
+
+    return NextResponse.json({ error: message }, { status });
   }
 }

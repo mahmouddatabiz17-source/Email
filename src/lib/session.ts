@@ -2,20 +2,12 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { getIronSession, type SessionOptions } from "iron-session";
 import { cookies } from "next/headers";
 
-export type GmailTokens = {
-  refresh_token: string;
-  access_token?: string;
-  expiry_date?: number;
-  token_type?: string;
-  scope?: string;
-};
-
 export type SessionData = {
   isLoggedIn?: boolean;
   username?: string;
   gmailEmail?: string;
-  gmailTokens?: GmailTokens;
-  oauthState?: string;
+  gmailAccessToken?: string;
+  gmailTokenExpiresAt?: number;
 };
 
 const localSecret = "local-development-secret-change-before-deploy-2026";
