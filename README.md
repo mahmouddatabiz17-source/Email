@@ -43,7 +43,7 @@ Générez un secret de session avec `openssl rand -base64 32`. Ne commitez jamai
 
 ## Déploiement sur Vercel
 
-Le projet utilise le runtime Next.js natif de Vercel; aucun `vercel.json` spécifique n’est nécessaire. La route d’analyse demande une durée maximale de 60 secondes.
+Le projet utilise le runtime Next.js natif de Vercel; aucun `vercel.json` spécifique n’est nécessaire. Next.js 16 requiert Node.js 20.9 ou supérieur. La route d’analyse demande une durée maximale de 60 secondes.
 
 1. Importez le dépôt GitHub `xsaidi1992/Grock` dans Vercel, avec `main` comme branche de production et le dossier racine `.`.
 2. Dans **Project Settings → Environment Variables**, ajoutez les variables ci-dessous. Ne téléversez pas `.env.local` et ne réutilisez pas les identifiants de démonstration.
