@@ -165,7 +165,7 @@ export async function getAppSettings(): Promise<AppSettings> {
     xaiModel: process.env.XAI_MODEL ?? "grok-4.7",
   };
 
-  if (!process.env.DATABASE_URL) return environmentSettings;
+  if (!isSettingsStoreConfigured()) return environmentSettings;
 
   const stored = await readStoredSettings();
   return {

@@ -111,6 +111,14 @@ export function SettingsForm({
               </div>
             )}
 
+            {storageReady && (!googleConfigured || !xaiConfigured) && (
+              <div className="rounded-2xl border border-[#dce8cb] bg-[#f5f9ef] p-4 text-sm leading-6 text-[#526b42]">
+                Pour démarrer, configurez le Client ID Google et la clé API
+                xAI ci-dessous. Le modèle xAI est déjà renseigné par défaut.
+                Ces valeurs sont chiffrées et sauvegardées sans redéploiement.
+              </div>
+            )}
+
             <div className="rounded-2xl border border-[#e7ece4] bg-[#f7f9f5] p-4">
               <div className="flex items-center gap-2 text-[#35553c]">
                 <LockKeyhole size={16} />

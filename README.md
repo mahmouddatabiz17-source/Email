@@ -51,7 +51,7 @@ Le projet utilise le runtime Next.js natif de Vercel; aucun `vercel.json` spéci
 2. Créez une base Postgres via Neon (ou Vercel Marketplace) et ajoutez `DATABASE_URL` dans **Project Settings → Environment Variables**.
 3. Ajoutez les variables d’amorçage ci-dessous à Vercel. Générez `SESSION_SECRET` et `APP_CONFIG_ENCRYPTION_KEY` séparément avec `openssl rand -base64 32`; choisissez un mot de passe admin d’au moins 12 caractères. Ne téléversez pas `.env.local` et n’utilisez pas les identifiants de démonstration.
 4. Configurez ces variables pour **Production** et les environnements Preview nécessaires. Déployez `main`.
-5. Connectez-vous avec les identifiants admin et ouvrez **Paramètres** dans l’application pour saisir le client ID Google et la clé xAI. Les modifications de ces paramètres prennent effet sans redéploiement.
+5. Connectez-vous avec les identifiants admin. Si le client ID Google ou la clé xAI manque, l’application ouvre automatiquement **Paramètres** après la connexion. Le modèle xAI a une valeur par défaut; saisissez les clés de vos comptes Google Cloud et xAI. Ces valeurs sont chiffrées et prises en compte sans redéploiement.
 6. Dans Google Cloud Console, ajoutez l’origine HTTPS de votre domaine dans les **origines JavaScript autorisées**. Activez Gmail API, configurez l’écran de consentement et ajoutez votre compte aux utilisateurs test si nécessaire. Aucune URI de redirection ni secret client n’est utilisé par le modèle de jeton.
 
 Variables requises pour Production :
@@ -68,6 +68,8 @@ Variables requises pour Production :
 | `XAI_MODEL` | Config | Facultatif; `grok-4.7` par défaut |
 
 Une fois le déploiement prêt, connectez-vous au site, cliquez **Connecter mon compte Gmail**, autorisez l’accès en lecture seule chez Google, puis lancez l’analyse après avoir coché le consentement. Pour les déploiements Preview, ajoutez chaque origine Google exacte ou désactivez la connexion Gmail en Preview. L’API xAI est facturée selon l’utilisation, séparément de Google.
+
+Les variables d’amorçage (`SESSION_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `DATABASE_URL` et `APP_CONFIG_ENCRYPTION_KEY`) doivent être définies dans Vercel avant le déploiement ou la première connexion. Elles ne peuvent pas être générées ni modifiées par l’application après connexion. Seuls le client ID Google et la clé API xAI peuvent être configurés dans **Paramètres**.
 
 ## Vérification
 

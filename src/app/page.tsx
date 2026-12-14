@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { io } from "next/cache";
 import { getSession } from "@/lib/session";
 import { getAppSettings } from "@/lib/app-settings";
@@ -70,6 +71,10 @@ async function AuthenticatedHome() {
   }
 
   const settings = await getAppSettings();
+
+  if (!settings.googleClientId || !settings.xaiApiKey) {
+    redirect("/settings");
+  }
 
   return (
     <Dashboard
