@@ -4,12 +4,10 @@ import type { SessionData } from "@/lib/session";
 
 const gmailReadonlyScope = "https://www.googleapis.com/auth/gmail.readonly";
 
-export function getGoogleOAuthClient() {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-
+export function getGoogleOAuthClient(clientId: string) {
   if (!clientId) {
     throw new AppError(
-      "La connexion Gmail n’est pas configurée. Définissez GOOGLE_CLIENT_ID.",
+      "La connexion Gmail n’est pas configurée. Ajoutez le client ID dans les paramètres.",
       503,
     );
   }
@@ -17,7 +15,10 @@ export function getGoogleOAuthClient() {
   return new google.auth.OAuth2(clientId);
 }
 
-export function getAuthenticatedGmail(session: SessionData) {
+export function getAuthenticatedGmail(
+  session: SessionData,
+  clientId: string,
+) {
   if (!session.gmailAccessToken || !session.gmailTokenExpiresAt) {
     throw new AppError("Connectez d’abord une boîte Gmail.", 401);
   }
@@ -29,7 +30,7 @@ export function getAuthenticatedGmail(session: SessionData) {
     );
   }
 
-  const auth = getGoogleOAuthClient();
+  const auth = getGoogleOAuthClient(clientId);
   auth.setCredentials({
     access_token: session.gmailAccessToken,
     expiry_date: session.gmailTokenExpiresAt,

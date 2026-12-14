@@ -1,6 +1,7 @@
 import { google } from "googleapis";
 import { NextResponse } from "next/server";
 import { AppError } from "@/lib/app-error";
+import { getAppSettings } from "@/lib/app-settings";
 import { getGoogleOAuthClient } from "@/lib/google";
 import { getSession } from "@/lib/session";
 
@@ -40,7 +41,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const auth = getGoogleOAuthClient();
+    const settings = await getAppSettings();
+    const auth = getGoogleOAuthClient(settings.googleClientId);
     auth.setCredentials({ access_token: body.accessToken });
     const gmail = google.gmail({ version: "v1", auth });
     const profile = await gmail.users.getProfile({ userId: "me" });

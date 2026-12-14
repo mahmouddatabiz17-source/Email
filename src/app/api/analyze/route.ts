@@ -1,5 +1,6 @@
 import type { gmail_v1 } from "googleapis";
 import { NextResponse } from "next/server";
+import { getAppSettings, type AppSettings } from "@/lib/app-settings";
 import { analyzeMails, type MailForAnalysis } from "@/lib/mail-analysis";
 import { AppError } from "@/lib/app-error";
 import { getAuthenticatedGmail } from "@/lib/google";
@@ -35,8 +36,11 @@ function collectPlainText(part: gmail_v1.Schema$MessagePart): string[] {
   return text;
 }
 
-async function getRecentMails(session: SessionData): Promise<MailForAnalysis[]> {
-  const gmail = getAuthenticatedGmail(session);
+async function getRecentMails(
+  session: SessionData,
+  settings: AppSettings,
+): Promise<MailForAnalysis[]> {
+  const gmail = getAuthenticatedGmail(session, settings.googleClientId);
   const list = await gmail.users.messages.list({
     userId: "me",
     q: "in:inbox newer_than:30d",
@@ -109,8 +113,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const mails = await getRecentMails(session);
-    const analysis = await analyzeMails(mails);
+    const settings = await getAppSettings();
+    const mails = await getRecentMails(session, settings);
+    const analysis = await analyzeMails(mails, settings);
     return NextResponse.json(analysis);
   } catch (error) {
     if (error instanceof AppError) {

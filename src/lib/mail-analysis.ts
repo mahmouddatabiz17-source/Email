@@ -1,4 +1,5 @@
 import { AppError } from "@/lib/app-error";
+import type { AppSettings } from "@/lib/app-settings";
 
 export type MailForAnalysis = {
   id: string;
@@ -173,12 +174,13 @@ function getResponseText(value: unknown) {
   return text;
 }
 
-export async function analyzeMails(mails: MailForAnalysis[]): Promise<MailAnalysis> {
-  const apiKey = process.env.XAI_API_KEY;
-  const model = process.env.XAI_MODEL ?? "grok-4.7";
-
+export async function analyzeMails(
+  mails: MailForAnalysis[],
+  settings: Pick<AppSettings, "xaiApiKey" | "xaiModel">,
+): Promise<MailAnalysis> {
+  const { xaiApiKey: apiKey, xaiModel: model } = settings;
   if (!apiKey) {
-    throw new AppError("Ajoutez XAI_API_KEY dans votre fichier .env.local.", 503);
+    throw new AppError("Ajoutez la clé API xAI dans les paramètres.", 503);
   }
   if (mails.length === 0) {
     throw new AppError("Aucun e-mail récent n’a été trouvé dans la boîte de réception.", 404);

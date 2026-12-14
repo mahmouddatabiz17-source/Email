@@ -16,6 +16,7 @@ import {
   MessageCircle,
   MoreHorizontal,
   RefreshCw,
+  Settings,
   ShieldCheck,
   Sparkles,
   Tag,
@@ -228,7 +229,7 @@ export function Dashboard({
     setNotice("");
 
     if (!googleClientId) {
-      setError("Configurez GOOGLE_CLIENT_ID pour activer la connexion Google.");
+      setError("Configurez le client Google dans les paramètres.");
       return;
     }
 
@@ -336,6 +337,13 @@ export function Dashboard({
               </a>
             ))}
           </nav>
+          <a
+            href="/settings"
+            className="mt-3 flex h-11 items-center gap-3 rounded-xl px-3 text-[12px] text-white/60 transition hover:bg-white/[0.06] hover:text-white"
+          >
+            <Settings size={16} />
+            Paramètres
+          </a>
         </div>
 
         <div className="mt-auto">
@@ -394,6 +402,13 @@ export function Dashboard({
               <Bell size={15} />
               <span className="absolute right-[8px] top-[7px] h-1.5 w-1.5 rounded-full bg-[#a9d65c] ring-2 ring-white" />
             </button>
+            <a
+              aria-label="Paramètres"
+              href="/settings"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#e5e9e2] bg-white text-[#627067] transition hover:border-[#d3ddc9]"
+            >
+              <Settings size={15} />
+            </a>
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#d8e6c6] text-[11px] font-semibold text-[#37523c]">
               {initials(username)}
             </div>
