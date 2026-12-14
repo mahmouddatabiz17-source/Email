@@ -32,6 +32,7 @@ type DashboardProps = {
   gmailEmail: string | null;
   gmailTokenExpiresAt: number | null;
   googleClientId: string;
+  aiProvider: "gemini" | "xai";
 };
 
 type GoogleTokenResponse = {
@@ -92,6 +93,7 @@ export function Dashboard({
   gmailEmail,
   gmailTokenExpiresAt,
   googleClientId,
+  aiProvider,
 }: DashboardProps) {
   const router = useRouter();
   const [analysis, setAnalysis] = useState<MailAnalysis | null>(null);
@@ -488,7 +490,7 @@ export function Dashboard({
                         type="checkbox"
                       />
                       <span className="text-[10px] leading-[1.65] text-white/75">
-                        J’autorise l’envoi à Grok (xAI) du texte des{" "}
+                        J’autorise l’envoi à {aiProvider === "gemini" ? "Gemini (Google)" : "Grok (xAI)"} du texte des{" "}
                         <strong className="font-semibold text-white">40 derniers e-mails</strong>{" "}
                         de ma boîte de réception (30 jours max) pour cette analyse. Mailmind ne
                         conserve pas le contenu des messages.
@@ -810,7 +812,7 @@ export function Dashboard({
             <div className="flex items-center gap-4">
               {connectedEmail && <span className="max-w-[200px] truncate">{connectedEmail}</span>}
               <span className="flex items-center gap-1.5"><ShieldCheck size={11} /> Gmail en lecture seule</span>
-              <span className="flex items-center gap-1.5"><Zap size={11} /> Grok AI</span>
+              <span className="flex items-center gap-1.5"><Zap size={11} /> {aiProvider === "gemini" ? "Gemini AI" : "Grok AI"}</span>
             </div>
           </footer>
         </main>

@@ -136,7 +136,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "L’analyse a échoué. Vérifiez les accès Gmail et les paramètres xAI, puis réessayez.",
+          "L’analyse a échoué. Vérifiez les accès Gmail et les paramètres du fournisseur IA, puis réessayez.",
       },
       { status: 502 },
     );

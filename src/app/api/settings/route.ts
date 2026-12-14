@@ -64,7 +64,11 @@ export async function PUT(request: Request) {
     (body.googleClientId !== undefined &&
       typeof body.googleClientId !== "string") ||
     (body.xaiApiKey !== undefined && typeof body.xaiApiKey !== "string") ||
-    typeof body.xaiModel !== "string"
+    (body.geminiApiKey !== undefined &&
+      typeof body.geminiApiKey !== "string") ||
+    typeof body.xaiModel !== "string" ||
+    typeof body.geminiModel !== "string" ||
+    (body.aiProvider !== "gemini" && body.aiProvider !== "xai")
   ) {
     return NextResponse.json({ error: "Paramètres invalides." }, { status: 400 });
   }
@@ -73,15 +77,22 @@ export async function PUT(request: Request) {
     typeof body.googleClientId === "string" ? body.googleClientId.trim() : "";
   const xaiApiKey =
     typeof body.xaiApiKey === "string" ? body.xaiApiKey.trim() : "";
+  const geminiApiKey =
+    typeof body.geminiApiKey === "string" ? body.geminiApiKey.trim() : "";
   const xaiModel = body.xaiModel.trim();
+  const geminiModel = body.geminiModel.trim();
 
   if (
     googleClientId.length > 500 ||
     xaiApiKey.length > 4096 ||
+    geminiApiKey.length > 4096 ||
     (googleClientId && /\s/.test(googleClientId)) ||
     (xaiApiKey && /\s/.test(xaiApiKey)) ||
+    (geminiApiKey && /\s/.test(geminiApiKey)) ||
     !xaiModel ||
-    xaiModel.length > 120
+    xaiModel.length > 120 ||
+    !geminiModel ||
+    geminiModel.length > 120
   ) {
     return NextResponse.json(
       { error: "Vérifiez les valeurs saisies puis réessayez." },
@@ -90,7 +101,14 @@ export async function PUT(request: Request) {
   }
 
   try {
-    await saveAppSettings({ googleClientId, xaiApiKey, xaiModel });
+    await saveAppSettings({
+      googleClientId,
+      aiProvider: body.aiProvider,
+      geminiApiKey,
+      geminiModel,
+      xaiApiKey,
+      xaiModel,
+    });
     return NextResponse.json(await getPublicAppSettings());
   } catch (error) {
     return handleError(error);

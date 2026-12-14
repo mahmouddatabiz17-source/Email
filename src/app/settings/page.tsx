@@ -38,6 +38,9 @@ async function AuthenticatedSettings() {
       username={session.username ?? "admin"}
       storageReady={isSettingsStoreConfigured()}
       googleClientIdConfigured={settings.googleClientIdConfigured}
+      aiProvider={settings.aiProvider}
+      geminiApiKeyConfigured={settings.geminiApiKeyConfigured}
+      geminiModel={settings.geminiModel}
       xaiApiKeyConfigured={settings.xaiApiKeyConfigured}
       xaiModel={settings.xaiModel}
     />

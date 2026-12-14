@@ -72,7 +72,12 @@ async function AuthenticatedHome() {
 
   const settings = await getAppSettings();
 
-  if (!settings.googleClientId || !settings.xaiApiKey) {
+  const aiConfigured =
+    settings.aiProvider === "gemini"
+      ? Boolean(settings.geminiApiKey)
+      : Boolean(settings.xaiApiKey);
+
+  if (!settings.googleClientId || !aiConfigured) {
     redirect("/settings");
   }
 
@@ -84,6 +89,7 @@ async function AuthenticatedHome() {
       }
       gmailTokenExpiresAt={session.gmailTokenExpiresAt ?? null}
       googleClientId={settings.googleClientId}
+      aiProvider={settings.aiProvider}
     />
   );
 }

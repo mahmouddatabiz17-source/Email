@@ -9,6 +9,9 @@ type SettingsFormProps = {
   username: string;
   storageReady: boolean;
   googleClientIdConfigured: boolean;
+  aiProvider: "gemini" | "xai";
+  geminiApiKeyConfigured: boolean;
+  geminiModel: string;
   xaiApiKeyConfigured: boolean;
   xaiModel: string;
 };
@@ -17,13 +20,20 @@ export function SettingsForm({
   username,
   storageReady,
   googleClientIdConfigured: initialGoogleConfigured,
+  aiProvider: initialProvider,
+  geminiApiKeyConfigured: initialGeminiConfigured,
+  geminiModel: initialGeminiModel,
   xaiApiKeyConfigured: initialXaiConfigured,
   xaiModel: initialModel,
 }: SettingsFormProps) {
   const [googleClientId, setGoogleClientId] = useState("");
+  const [aiProvider, setAiProvider] = useState<"gemini" | "xai">(initialProvider);
+  const [geminiApiKey, setGeminiApiKey] = useState("");
+  const [geminiModel, setGeminiModel] = useState(initialGeminiModel);
   const [xaiApiKey, setXaiApiKey] = useState("");
   const [xaiModel, setXaiModel] = useState(initialModel);
   const [googleConfigured, setGoogleConfigured] = useState(initialGoogleConfigured);
+  const [geminiConfigured, setGeminiConfigured] = useState(initialGeminiConfigured);
   const [xaiConfigured, setXaiConfigured] = useState(initialXaiConfigured);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -41,6 +51,9 @@ export function SettingsForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           googleClientId,
+          aiProvider,
+          geminiApiKey,
+          geminiModel,
           xaiApiKey,
           xaiModel,
         }),
@@ -53,6 +66,9 @@ export function SettingsForm({
       }
 
       setGoogleConfigured(result.googleClientIdConfigured);
+      setAiProvider(result.aiProvider);
+      setGeminiConfigured(result.geminiApiKeyConfigured);
+      setGeminiModel(result.geminiModel);
       setXaiConfigured(result.xaiApiKeyConfigured);
       setXaiModel(result.xaiModel);
       setGoogleClientId("");
@@ -92,7 +108,7 @@ export function SettingsForm({
               </div>
             </div>
             <p className="mt-5 max-w-xl text-sm leading-6 text-white/70">
-              Configurez les identifiants Google et xAI utilisés par l’application.
+              Configurez Gmail et le fournisseur IA utilisé pour l’analyse.
               Les secrets ne sont jamais renvoyés au navigateur après leur sauvegarde.
             </p>
           </header>
@@ -111,10 +127,10 @@ export function SettingsForm({
               </div>
             )}
 
-            {storageReady && (!googleConfigured || !xaiConfigured) && (
+            {storageReady && (!googleConfigured || (aiProvider === "gemini" ? !geminiConfigured : !xaiConfigured)) && (
               <div className="rounded-2xl border border-[#dce8cb] bg-[#f5f9ef] p-4 text-sm leading-6 text-[#526b42]">
-                Pour démarrer, configurez le Client ID Google et la clé API
-                xAI ci-dessous. Le modèle xAI est déjà renseigné par défaut.
+                Pour démarrer, configurez le Client ID Google et la clé API du
+                fournisseur IA sélectionné ci-dessous.
                 Ces valeurs sont chiffrées et sauvegardées sans redéploiement.
               </div>
             )}
@@ -154,38 +170,94 @@ export function SettingsForm({
               </label>
 
               <label className="block">
-                <span className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-medium text-[#2b3a30]">
-                    Clé API xAI
-                  </span>
-                  <Status configured={xaiConfigured} />
+                <span className="text-sm font-medium text-[#2b3a30]">
+                  Fournisseur d’analyse
                 </span>
-                <input
-                  autoComplete="new-password"
+                <select
                   className="mt-2 h-12 w-full rounded-xl border border-[#dfe5dc] bg-[#fbfcfa] px-4 text-sm outline-none transition focus:border-[#9bbd6e] focus:ring-4 focus:ring-[#e8f1dc]"
-                  onChange={(event) => setXaiApiKey(event.target.value)}
-                  placeholder={
-                    xaiConfigured
-                      ? "Déjà configurée — saisir une nouvelle valeur pour remplacer"
-                      : "Collez votre clé API xAI"
+                  onChange={(event) =>
+                    setAiProvider(event.target.value as "gemini" | "xai")
                   }
-                  type="password"
-                  value={xaiApiKey}
-                />
+                  value={aiProvider}
+                >
+                  <option value="gemini">Google Gemini</option>
+                  <option value="xai">xAI Grok</option>
+                </select>
               </label>
 
-              <label className="block">
-                <span className="text-sm font-medium text-[#2b3a30]">
-                  Modèle xAI
-                </span>
-                <input
-                  autoComplete="off"
-                  className="mt-2 h-12 w-full rounded-xl border border-[#dfe5dc] bg-[#fbfcfa] px-4 text-sm outline-none transition focus:border-[#9bbd6e] focus:ring-4 focus:ring-[#e8f1dc]"
-                  onChange={(event) => setXaiModel(event.target.value)}
-                  required
-                  value={xaiModel}
-                />
-              </label>
+              {aiProvider === "gemini" ? (
+                <>
+                  <label className="block">
+                    <span className="flex items-center justify-between gap-3">
+                      <span className="text-sm font-medium text-[#2b3a30]">
+                        Clé API Gemini
+                      </span>
+                      <Status configured={geminiConfigured} />
+                    </span>
+                    <input
+                      autoComplete="new-password"
+                      className="mt-2 h-12 w-full rounded-xl border border-[#dfe5dc] bg-[#fbfcfa] px-4 text-sm outline-none transition focus:border-[#9bbd6e] focus:ring-4 focus:ring-[#e8f1dc]"
+                      onChange={(event) => setGeminiApiKey(event.target.value)}
+                      placeholder={
+                        geminiConfigured
+                          ? "Déjà configurée — saisir une nouvelle valeur pour remplacer"
+                          : "Collez votre clé API Google Gemini"
+                      }
+                      type="password"
+                      value={geminiApiKey}
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="text-sm font-medium text-[#2b3a30]">
+                      Modèle Gemini
+                    </span>
+                    <input
+                      autoComplete="off"
+                      className="mt-2 h-12 w-full rounded-xl border border-[#dfe5dc] bg-[#fbfcfa] px-4 text-sm outline-none transition focus:border-[#9bbd6e] focus:ring-4 focus:ring-[#e8f1dc]"
+                      onChange={(event) => setGeminiModel(event.target.value)}
+                      required
+                      value={geminiModel}
+                    />
+                  </label>
+                </>
+              ) : (
+                <>
+                  <label className="block">
+                    <span className="flex items-center justify-between gap-3">
+                      <span className="text-sm font-medium text-[#2b3a30]">
+                        Clé API xAI
+                      </span>
+                      <Status configured={xaiConfigured} />
+                    </span>
+                    <input
+                      autoComplete="new-password"
+                      className="mt-2 h-12 w-full rounded-xl border border-[#dfe5dc] bg-[#fbfcfa] px-4 text-sm outline-none transition focus:border-[#9bbd6e] focus:ring-4 focus:ring-[#e8f1dc]"
+                      onChange={(event) => setXaiApiKey(event.target.value)}
+                      placeholder={
+                        xaiConfigured
+                          ? "Déjà configurée — saisir une nouvelle valeur pour remplacer"
+                          : "Collez votre clé API xAI"
+                      }
+                      type="password"
+                      value={xaiApiKey}
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="text-sm font-medium text-[#2b3a30]">
+                      Modèle xAI
+                    </span>
+                    <input
+                      autoComplete="off"
+                      className="mt-2 h-12 w-full rounded-xl border border-[#dfe5dc] bg-[#fbfcfa] px-4 text-sm outline-none transition focus:border-[#9bbd6e] focus:ring-4 focus:ring-[#e8f1dc]"
+                      onChange={(event) => setXaiModel(event.target.value)}
+                      required
+                      value={xaiModel}
+                    />
+                  </label>
+                </>
+              )}
 
               {error && (
                 <p

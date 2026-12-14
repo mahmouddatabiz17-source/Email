@@ -30,6 +30,10 @@ Créez une clé API dans la console xAI, puis saisissez-la dans **Paramètres** 
 
 Le bouton d’analyse exige un consentement explicite. À chaque analyse, le texte brut, l’expéditeur, le sujet et la date d’au plus 40 e-mails sont transmis à xAI pour classification. Les requêtes utilisent `store: false`; Mailmind ne persiste pas le contenu des messages ni les résultats d’analyse. Consultez les conditions et règles de conservation du fournisseur avant d’utiliser des données sensibles.
 
+### Gemini (Google)
+
+Dans **Paramètres**, sélectionnez **Google Gemini**, puis renseignez une clé API Gemini et conservez le modèle par défaut `gemini-2.5-flash` ou choisissez-en un autre disponible pour votre compte. Vous pouvez aussi définir `GEMINI_API_KEY`, `GEMINI_MODEL` et `AI_PROVIDER=gemini` dans `.env.local` ou Vercel. La clé reste côté serveur et les e-mails sont envoyés uniquement après le consentement explicite affiché dans l’analyse.
+
 ## Variables d’environnement
 
 Voir [`.env.example`](./.env.example). En production, définissez impérativement :

@@ -8,6 +8,9 @@ import { AppError } from "@/lib/app-error";
 
 export type AppSettings = {
   googleClientId: string;
+  aiProvider: "gemini" | "xai";
+  geminiApiKey: string;
+  geminiModel: string;
   xaiApiKey: string;
   xaiModel: string;
 };
@@ -118,6 +121,15 @@ function decryptSettings(encrypted: string): StoredSettings {
       ...(typeof value.xaiModel === "string"
         ? { xaiModel: value.xaiModel }
         : {}),
+      ...(value.aiProvider === "gemini" || value.aiProvider === "xai"
+        ? { aiProvider: value.aiProvider }
+        : {}),
+      ...(typeof value.geminiApiKey === "string"
+        ? { geminiApiKey: value.geminiApiKey }
+        : {}),
+      ...(typeof value.geminiModel === "string"
+        ? { geminiModel: value.geminiModel }
+        : {}),
     };
   } catch {
     throw new AppError(
@@ -161,6 +173,10 @@ export function isSettingsStoreConfigured() {
 export async function getAppSettings(): Promise<AppSettings> {
   const environmentSettings: AppSettings = {
     googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
+    aiProvider:
+      process.env.AI_PROVIDER === "xai" ? ("xai" as const) : ("gemini" as const),
+    geminiApiKey: process.env.GEMINI_API_KEY ?? "",
+    geminiModel: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
     xaiApiKey: process.env.XAI_API_KEY ?? "",
     xaiModel: process.env.XAI_MODEL ?? "grok-4.7",
   };
@@ -170,16 +186,33 @@ export async function getAppSettings(): Promise<AppSettings> {
   const stored = await readStoredSettings();
   return {
     googleClientId: stored.googleClientId || environmentSettings.googleClientId,
+    aiProvider: stored.aiProvider || environmentSettings.aiProvider,
+    geminiApiKey: stored.geminiApiKey || environmentSettings.geminiApiKey,
+    geminiModel: stored.geminiModel || environmentSettings.geminiModel,
     xaiApiKey: stored.xaiApiKey || environmentSettings.xaiApiKey,
     xaiModel: stored.xaiModel || environmentSettings.xaiModel,
   };
 }
 
-export async function getPublicAppSettings() {
+export async function getPublicAppSettings(): Promise<{
+  storageReady: boolean;
+  googleClientIdConfigured: boolean;
+  aiProvider: "gemini" | "xai";
+  geminiApiKeyConfigured: boolean;
+  geminiModel: string;
+  xaiApiKeyConfigured: boolean;
+  xaiModel: string;
+}> {
   const settings = isSettingsStoreConfigured()
     ? await getAppSettings()
     : {
         googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
+        aiProvider:
+          process.env.AI_PROVIDER === "xai"
+            ? ("xai" as const)
+            : ("gemini" as const),
+        geminiApiKey: process.env.GEMINI_API_KEY ?? "",
+        geminiModel: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
         xaiApiKey: process.env.XAI_API_KEY ?? "",
         xaiModel: process.env.XAI_MODEL ?? "grok-4.7",
       };
@@ -187,14 +220,22 @@ export async function getPublicAppSettings() {
   return {
     storageReady: isSettingsStoreConfigured(),
     googleClientIdConfigured: Boolean(settings.googleClientId),
+    aiProvider: settings.aiProvider,
+    geminiApiKeyConfigured: Boolean(settings.geminiApiKey),
+    geminiModel: settings.geminiModel,
     xaiApiKeyConfigured: Boolean(settings.xaiApiKey),
     xaiModel: settings.xaiModel,
   };
 }
 
 export async function saveAppSettings(
-  updates: Pick<AppSettings, "xaiModel"> &
-    Partial<Pick<AppSettings, "googleClientId" | "xaiApiKey">>,
+  updates: Pick<AppSettings, "aiProvider" | "geminiModel" | "xaiModel"> &
+    Partial<
+      Pick<
+        AppSettings,
+        "googleClientId" | "geminiApiKey" | "xaiApiKey"
+      >
+    >,
 ) {
   const stored = await readStoredSettings();
   const next: StoredSettings = {
@@ -203,6 +244,9 @@ export async function saveAppSettings(
       ? { googleClientId: updates.googleClientId }
       : {}),
     ...(updates.xaiApiKey ? { xaiApiKey: updates.xaiApiKey } : {}),
+    ...(updates.geminiApiKey ? { geminiApiKey: updates.geminiApiKey } : {}),
+    aiProvider: updates.aiProvider,
+    geminiModel: updates.geminiModel,
     xaiModel: updates.xaiModel,
   };
   const encrypted = encryptSettings(next);
