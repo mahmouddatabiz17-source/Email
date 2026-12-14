@@ -235,6 +235,24 @@ async function analyzeWithGemini(
     if (response.status === 429) {
       throw new AppError("La limite d’utilisation Gemini est atteinte. Réessayez plus tard.", 429);
     }
+    if (response.status === 400) {
+      throw new AppError(
+        "Gemini a refusé la requête. Vérifiez le modèle sélectionné ou réduisez la taille des e-mails, puis réessayez.",
+        502,
+      );
+    }
+    if (response.status === 404) {
+      throw new AppError(
+        "Le modèle Gemini sélectionné est introuvable ou indisponible. Vérifiez son nom dans les paramètres.",
+        502,
+      );
+    }
+    if (response.status >= 500) {
+      throw new AppError(
+        "Le service Gemini est temporairement indisponible. Réessayez plus tard.",
+        502,
+      );
+    }
     throw new AppError("Gemini n’a pas pu traiter les e-mails. Réessayez plus tard.", 502);
   }
 
