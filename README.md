@@ -32,7 +32,7 @@ Le bouton d’analyse exige un consentement explicite. À chaque analyse, le tex
 
 ### Gemini (Google)
 
-Dans **Paramètres**, sélectionnez **Google Gemini**, puis renseignez une clé API Gemini et conservez le modèle par défaut `gemini-2.5-flash` ou choisissez-en un autre disponible pour votre compte. Vous pouvez aussi définir `GEMINI_API_KEY`, `GEMINI_MODEL` et `AI_PROVIDER=gemini` dans `.env.local` ou Vercel. La clé reste côté serveur et les e-mails sont envoyés uniquement après le consentement explicite affiché dans l’analyse.
+Dans **Paramètres**, sélectionnez **Google Gemini**, puis renseignez une clé API Gemini et conservez le modèle par défaut `gemini-3.5-flash-lite` ou choisissez-en un autre disponible pour votre compte. Les configurations existantes qui utilisent `gemini-2.5-flash` sont automatiquement migrées vers ce modèle. Vous pouvez aussi définir `GEMINI_API_KEY`, `GEMINI_MODEL` et `AI_PROVIDER=gemini` dans `.env.local` ou Vercel. La clé reste côté serveur et les e-mails sont envoyés uniquement après le consentement explicite affiché dans l’analyse.
 
 ## Variables d’environnement
 

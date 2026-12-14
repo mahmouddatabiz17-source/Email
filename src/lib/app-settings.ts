@@ -17,7 +17,14 @@ export type AppSettings = {
 
 type StoredSettings = Partial<AppSettings>;
 
+const defaultGeminiModel = "gemini-3.5-flash-lite";
+const retiredGeminiModel = "gemini-2.5-flash";
+
 let schemaReady: Promise<void> | undefined;
+
+function resolveGeminiModel(model: string | undefined) {
+  return !model || model === retiredGeminiModel ? defaultGeminiModel : model;
+}
 
 function getEncryptionKey() {
   const value = process.env.APP_CONFIG_ENCRYPTION_KEY;
@@ -176,7 +183,7 @@ export async function getAppSettings(): Promise<AppSettings> {
     aiProvider:
       process.env.AI_PROVIDER === "xai" ? ("xai" as const) : ("gemini" as const),
     geminiApiKey: process.env.GEMINI_API_KEY ?? "",
-    geminiModel: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
+    geminiModel: resolveGeminiModel(process.env.GEMINI_MODEL),
     xaiApiKey: process.env.XAI_API_KEY ?? "",
     xaiModel: process.env.XAI_MODEL ?? "grok-4.7",
   };
@@ -188,7 +195,9 @@ export async function getAppSettings(): Promise<AppSettings> {
     googleClientId: stored.googleClientId || environmentSettings.googleClientId,
     aiProvider: stored.aiProvider || environmentSettings.aiProvider,
     geminiApiKey: stored.geminiApiKey || environmentSettings.geminiApiKey,
-    geminiModel: stored.geminiModel || environmentSettings.geminiModel,
+    geminiModel: resolveGeminiModel(
+      stored.geminiModel || environmentSettings.geminiModel,
+    ),
     xaiApiKey: stored.xaiApiKey || environmentSettings.xaiApiKey,
     xaiModel: stored.xaiModel || environmentSettings.xaiModel,
   };
@@ -212,7 +221,7 @@ export async function getPublicAppSettings(): Promise<{
             ? ("xai" as const)
             : ("gemini" as const),
         geminiApiKey: process.env.GEMINI_API_KEY ?? "",
-        geminiModel: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
+        geminiModel: resolveGeminiModel(process.env.GEMINI_MODEL),
         xaiApiKey: process.env.XAI_API_KEY ?? "",
         xaiModel: process.env.XAI_MODEL ?? "grok-4.7",
       };
